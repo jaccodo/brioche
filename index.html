@@ -14,8 +14,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&display=swap">
 <style>
-/* Brioche: ogni giorno quante brioche arrivano da ogni pasticcere (Dolci Tentazioni, Di Colè in bolla e foglio,
-   Dulca, Ricotte, Mignon) + note. Schede Giorni (tabella, zoom mese → anno → anni), Riepilogo e Statistiche. */
+/* Brioche: ogni giorno quante brioche arrivano da ogni pasticcere (Dolci Tentazioni, Edicolè in bolla e totali,
+   Congelato, Ricotte, Mignon) + note. Schede Giorni (tabella, zoom mese → anno → anni), Riepilogo e Statistiche. */
 :root{
   --bg:#f7f4ef; --surface:#ffffff; --fg:#22190f; --muted:#6b6053; --line:#e8e1d6; --soft:#f1ece4;
   --band:#2a1d12; --band-fg:#fbf5ec; --band-muted:#c2b19c;
@@ -141,6 +141,8 @@ table.xl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 @media (max-width:480px){.bar-r{grid-template-columns:86px 1fr 56px;font-size:.78rem}}
 .chart{width:100%;height:auto;display:block}
 .chart text{font-family:var(--f-body);fill:var(--muted);font-size:12px}
+.chart text.val{fill:var(--fg);font-weight:700}
+@media (max-width:560px){.chart text.val{font-size:13px}}
 @media (max-width:560px){.chart text{font-size:20px}}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.8rem;color:var(--muted);margin-top:8px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -161,6 +163,8 @@ dialog::backdrop{background:rgba(10,8,5,.5)}
 .step button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:1.25rem;font-weight:700;cursor:pointer}
 .step input{width:64px;height:40px;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:1.1rem;font-weight:700;font-variant-numeric:tabular-nums}
 .step input:focus,.sheet textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.fb{font-size:.8rem;color:var(--muted);text-align:right;padding:4px 0 0}
+.fb.err{color:var(--bad);font-weight:700}
 .daytot{display:flex;justify-content:space-between;font-weight:700;padding:10px 0 2px}
 .sheet textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);resize:vertical}
 .actions{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:14px}
@@ -282,24 +286,24 @@ const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null
 const lsSet = (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} };
 
 /* ---------- voci e pasticceri ----------
-   Ogni giorno si segna il numero di pezzi per voce. Di Colè ha due voci (in bolla e su foglio).
+   Ogni giorno si segna il numero di pezzi per voce. Edicolè ha due voci: quante in bolla e quante in totale (il totale di Edicolè è "Totali"; se manca, vale la bolla).
+   Congelato usa il campo 'du' (prima si chiamava Dulca).
    Per aggiungere un pasticcere o una voce basta aggiungerli qui (l'id è il nome del campo nel database). */
 const VOCI = [
   { id:'dt', nome:'Dolci Tentazioni', corto:'D. Tent.', mini:'D.T.', col:'var(--v1)', p:'dt' },
-  { id:'cb', nome:'In bolla',  corto:'Colè bolla', mini:'Bolla',  col:'var(--v2)', p:'cole' },
-  { id:'cf', nome:'Su foglio', corto:'Colè foglio', mini:'Fogl.', col:'var(--v3)', p:'cole' },
-  { id:'du', nome:'Dulca',   corto:'Dulca', mini:'Dulca',   col:'var(--v4)', p:'du' },
+  { id:'cb', nome:'Bolla',  corto:'Edicolè bolla', mini:'Bolla',  col:'var(--v3)', p:'cole' },
+  { id:'ct', nome:'Totali', corto:'Edicolè totali', mini:'Totali', col:'var(--v2)', p:'cole' },
+  { id:'du', nome:'Congelato', corto:'Congelato', mini:'Cong.', col:'var(--v4)', p:'du' },
   { id:'ri', nome:'Ricotte', corto:'Ricotte', mini:'Ric.', col:'var(--v5)', p:'ri' },
   { id:'mi', nome:'Mignon',  corto:'Mignon', mini:'Mign.',  col:'var(--v6)', p:'mi' },
 ];
 const PAST = [
   { id:'dt', nome:'Dolci Tentazioni', mini:'D.T.', col:'var(--v1)', voci:['dt'] },
-  { id:'cole', nome:'Di Colè', mini:'Colè', col:'var(--v2)', voci:['cb','cf'] },
-  { id:'du', nome:'Dulca', mini:'Dulca', col:'var(--v4)', voci:['du'] },
+  { id:'cole', nome:'Edicolè', mini:'Edic.', col:'var(--v2)', voci:['cb','ct'] },
+  { id:'du', nome:'Congelato', mini:'Cong.', col:'var(--v4)', voci:['du'] },
   { id:'ri', nome:'Ricotte', mini:'Ric.', col:'var(--v5)', voci:['ri'] },
   { id:'mi', nome:'Mignon', mini:'Mign.', col:'var(--v6)', voci:['mi'] },
 ];
-const vNome = v => v.p === 'cole' ? 'Di Colè · ' + v.nome.toLowerCase() : v.nome;
 
 /* Festività (come nelle altre app): Pasqua calcolata, San Francesco dal 2026. */
 const HOL = {};
@@ -324,14 +328,18 @@ let tab = 'giorni', lvl = 'm', cur = TODAY().slice(0, 7), cy = +cur.slice(0, 4);
 const DEMO = new URLSearchParams(location.search).has('prova');
 
 const val = (r, v) => Number(r?.[v]) || 0;
-const totR = r => VOCI.reduce((s, v) => s + val(r, v.id), 0);
-const pastR = (r, p) => p.voci.reduce((s, v) => s + val(r, v), 0);
+const pieno = (r, k) => r && r[k] != null && r[k] !== '';
+// Pezzi di un pasticcere in un giorno. Edicolè: i "Totali" (se mancano, la bolla).
+const pastR = (r, p) => p.id === 'cole' ? (pieno(r, 'ct') ? val(r, 'ct') : val(r, 'cb')) : val(r, p.voci[0]);
+const totR = r => PAST.reduce((s, p) => s + pastR(r, p), 0);
+const pastObj = r => Object.fromEntries(PAST.map(p => [p.id, pastR(r, p)]));
 const segnato = r => r && (VOCI.some(v => r[v.id] != null && r[v.id] !== '') );
 const giorniDi = pref => Object.keys(G).filter(d => d.startsWith(pref)).sort();
 
 /* Somme di un periodo (prefisso 'AAAA' o 'AAAA-MM', '' = tutto). */
 function stats(pref){
-  const o = { v: {}, giorni: 0, tot: 0, note: 0, max: null, perWd: Array.from({ length: 7 }, () => ({ n: 0, v: {} })) };
+  const o = { v: {}, giorni: 0, tot: 0, note: 0, max: null, perWd: Array.from({ length: 7 }, () => ({ n: 0, p: {} })), p: {} };
+  PAST.forEach(p => o.p[p.id] = 0);
   VOCI.forEach(v => o.v[v.id] = 0);
   for(const d of giorniDi(pref)){
     const r = G[d];
@@ -341,9 +349,9 @@ function stats(pref){
     const t = totR(r); o.tot += t;
     if(!o.max || t > o.max.t) o.max = { d, t };
     const w = o.perWd[(parse(d).getDay() + 6) % 7]; w.n++;
-    VOCI.forEach(v => { o.v[v.id] += val(r, v.id); w.v[v.id] = (w.v[v.id] || 0) + val(r, v.id); });
+    VOCI.forEach(v => { o.v[v.id] += val(r, v.id); });
+    PAST.forEach(p => { const x = pastR(r, p); o.p[p.id] += x; w.p[p.id] = (w.p[p.id] || 0) + x; });
   }
-  o.p = Object.fromEntries(PAST.map(p => [p.id, p.voci.reduce((s, v) => s + o.v[v], 0)]));
   return o;
 }
 
@@ -420,19 +428,19 @@ function render(){
 }
 
 const lbl = (l, s) => `<span class="lg">${esc(l)}</span><span class="sm">${esc(s)}</span>`;
-/* Intestazione della tabella: Di Colè raggruppa bolla e foglio. */
+/* Intestazione della tabella: Edicolè raggruppa bolla e totali. */
 function testa(prima){
   const cols = `<colgroup><col class="c-day">${VOCI.map(() => '<col>').join('')}<col></colgroup>`;
   const r1 = `<tr><th rowspan="2">${prima}</th>${VOCI.map(v => v.p === 'cole'
-    ? (v.id === 'cb' ? `<th colspan="2" class="grp"><span class="dot" style="background:var(--v2)"></span>Di Colè</th>` : '')
+    ? (v.id === 'cb' ? `<th colspan="2" class="grp"><span class="dot" style="background:var(--v2)"></span>Edicolè</th>` : '')
     : `<th rowspan="2"><span class="dot" style="background:${v.col}"></span>${lbl(v.corto, v.mini)}</th>`).join('')}<th rowspan="2">${lbl('Totale', 'Tot.')}</th></tr>`;
-  const r2 = `<tr>${VOCI.filter(v => v.p === 'cole').map(v => `<th>${v.id === 'cb' ? 'Bolla' : lbl('Foglio', 'Fogl.')}</th>`).join('')}</tr>`;
+  const r2 = `<tr>${VOCI.filter(v => v.p === 'cole').map(v => `<th>${v.id === 'cb' ? 'Bolla' : 'Totali'}</th>`).join('')}</tr>`;
   return `${cols}<thead>${r1}${r2}</thead>`;
 }
 const cella = n => n ? `<td>${n0(n)}</td>` : '<td class="vuoto">–</td>';
 function piede(s, etMedia){
-  const med = s.giorni ? VOCI.map(v => `<td>${n1(s.v[v.id] / s.giorni)}</td>`).join('') : VOCI.map(() => '<td>–</td>').join('');
-  return `<tfoot><tr><td>Totale</td>${VOCI.map(v => `<td>${n0(s.v[v.id])}</td>`).join('')}<td>${n0(s.tot)}</td></tr>
+  const med = s.giorni ? VOCI.map(v => `<td>${n1((v.id === 'ct' ? s.p.cole : s.v[v.id]) / s.giorni)}</td>`).join('') : VOCI.map(() => '<td>–</td>').join('');
+  return `<tfoot><tr><td>Totale</td>${VOCI.map(v => `<td>${n0(v.id === 'ct' ? s.p.cole : s.v[v.id])}</td>`).join('')}<td>${n0(s.tot)}</td></tr>
     <tr class="sub"><td>${etMedia}</td>${med}<td>${s.giorni ? n1(s.tot / s.giorni) : '–'}</td></tr></tfoot>`;
 }
 
@@ -472,8 +480,8 @@ function riquadri(s){
   const card = p => {
     const t = s.p[p.id];
     let sub = `<b>${s.giorni ? n1(t / s.giorni) : '–'}</b> al giorno · ${pct(t, s.tot)} del totale`;
-    if(p.id === 'cole') sub += `<br>Bolla <b>${n0(s.v.cb)}</b> · Foglio <b>${n0(s.v.cf)}</b>`
-      + `<div class="split"><i style="width:${t ? s.v.cb / t * 100 : 0}%;background:var(--v2)"></i><i style="width:${t ? s.v.cf / t * 100 : 0}%;background:var(--v3)"></i></div>`;
+    if(p.id === 'cole') sub += `<br>In bolla <b>${n0(s.v.cb)}</b> · fuori bolla <b>${n0(Math.max(0, t - s.v.cb))}</b>`
+      + `<div class="split"><i style="width:${t ? Math.min(100, s.v.cb / t * 100) : 0}%;background:var(--v3)"></i><i style="width:${t ? Math.max(0, 100 - s.v.cb / t * 100) : 0}%;background:var(--v2)"></i></div>`;
     return `<div class="card"><h3><span class="dot" style="background:${p.col}"></span>${esc(p.nome)}</h3><div class="big num">${n0(t)}</div><div class="sub">${sub}</div></div>`;
   };
   return `<div class="cards"><div class="card tot"><h3>Totale brioche</h3><div class="big num">${n0(s.tot)}</div>
@@ -522,12 +530,22 @@ function vStat(pref){
   const prefPrima = lvl === 'm' ? shiftMonth(cur, -1) : lvl === 'y' ? String(cy - 1) : null;
   const sp = prefPrima ? stats(prefPrima) : null;
   const nomePrima = lvl === 'm' ? fML.format(parse(prefPrima + '-01')) : lvl === 'y' ? String(cy - 1) : '';
+  // Media mensile: sui mesi con dati dell'anno scelto (o di tutti gli anni).
+  const yM = lvl === 'm' ? cur.slice(0, 4) : lvl === 'y' ? String(cy) : '';
+  const mesiDi = Y => [...new Set(giorniDi(Y).filter(d => segnato(G[d])).map(d => d.slice(0, 7)))];
+  const mesiCon = mesiDi(yM);
+  const mM = { n: mesiCon.length, t: mesiCon.reduce((a, m) => a + stats(m).tot, 0), dove: yM ? 'nel ' + yM : 'tutti gli anni' };
+  // Media annuale: su tutti i mesi con dati (così un anno appena iniziato o non finito non abbassa la media).
+  const tutti = mesiDi('');
+  const mA = { n: tutti.length, t: tutti.reduce((a, m) => a + stats(m).tot, 0) };
   let h = `<div class="cards">
-    <div class="card tot"><h3>Media al giorno</h3><div class="big num">${n1(s.tot / s.giorni)}</div><div class="sub">su <b>${s.giorni}</b> giorni segnati · totale <b>${n0(s.tot)}</b></div></div>
+    <div class="card tot"><h3>Media giornaliera</h3><div class="big num">${n1(s.tot / s.giorni)}</div><div class="sub">brioche al giorno · su <b>${s.giorni}</b> giorni segnati · totale <b>${n0(s.tot)}</b></div></div>
+    <div class="card"><h3>Media mensile</h3><div class="big num">${mM.n ? n0(mM.t / mM.n) : '–'}</div><div class="sub">brioche al mese · ${esc(mM.dove)}, su <b>${mM.n}</b> ${mM.n === 1 ? 'mese' : 'mesi'} con dati</div></div>
+    <div class="card"><h3>Media annuale</h3><div class="big num">${mA.n ? n0(mA.t / mA.n * 12) : '–'}</div><div class="sub">brioche all'anno · media mensile di tutti i <b>${mA.n}</b> mesi con dati × 12</div></div>
     <div class="card"><h3>Giorno con più brioche</h3><div class="big num">${n0(s.max.t)}</div><div class="sub">${cap(fLong.format(parse(s.max.d)))}</div></div>
     ${sp ? `<div class="card"><h3>Rispetto a ${esc(nomePrima)}</h3><div class="big num">${confronto(s.tot / s.giorni, sp.giorni ? sp.tot / sp.giorni : 0)}</div><div class="sub">media al giorno (prima <b>${sp.giorni ? n1(sp.tot / sp.giorni) : '–'}</b>) · totale ${confronto(s.tot, sp.tot)}</div></div>` : ''}
-    <div class="card"><h3>Di Colè: bolla e foglio</h3><div class="big num">${pct(s.v.cb, s.p.cole)}</div><div class="sub">in bolla · <b>${pct(s.v.cf, s.p.cole)}</b> su foglio</div>
-      <div class="split"><i style="width:${s.p.cole ? s.v.cb / s.p.cole * 100 : 0}%;background:var(--v2)"></i><i style="width:${s.p.cole ? s.v.cf / s.p.cole * 100 : 0}%;background:var(--v3)"></i></div></div>
+    <div class="card"><h3>Edicolè: quante in bolla</h3><div class="big num">${pct(Math.min(s.v.cb, s.p.cole), s.p.cole)}</div><div class="sub">in bolla <b>${n0(s.v.cb)}</b> su <b>${n0(s.p.cole)}</b> totali · fuori bolla <b>${n0(Math.max(0, s.p.cole - s.v.cb))}</b></div>
+      <div class="split"><i style="width:${s.p.cole ? Math.min(100, s.v.cb / s.p.cole * 100) : 0}%;background:var(--v3)"></i><i style="width:${s.p.cole ? Math.max(0, 100 - s.v.cb / s.p.cole * 100) : 0}%;background:var(--v2)"></i></div></div>
   </div>`;
 
   // Per pasticcere: totale, media, min/max giornaliero, variazione.
@@ -547,36 +565,44 @@ function vStat(pref){
 
   // Media per giorno della settimana (su tutte le voci)
   const WD = ['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
-  const medW = s.perWd.map(w => w.n ? VOCI.reduce((a, v) => a + (w.v[v.id] || 0), 0) / w.n : 0);
+  const medW = s.perWd.map(w => w.n ? PAST.reduce((a, p) => a + (w.p[p.id] || 0), 0) / w.n : 0);
   const mx = Math.max(...medW, 1);
-  h += `<div class="sec">Media per giorno della settimana</div><div class="card"><div class="bars">${s.perWd.map((w, i) => `<div class="bar-r"><span>${WD[i]}</span><span class="tr">${w.n ? PAST.map(p => `<i title="${esc(p.nome)}" style="width:${p.voci.reduce((a, v) => a + (w.v[v] || 0), 0) / w.n / mx * 100}%;background:${p.col}"></i>`).join('') : ''}</span><span class="v">${w.n ? n1(medW[i]) : '–'}</span></div>`).join('')}</div>
+  h += `<div class="sec">Media per giorno della settimana</div><div class="card"><div class="bars">${s.perWd.map((w, i) => `<div class="bar-r"><span>${WD[i]}</span><span class="tr">${w.n ? PAST.map(p => `<i title="${esc(p.nome)}" style="width:${(w.p[p.id] || 0) / w.n / mx * 100}%;background:${p.col}"></i>`).join('') : ''}</span><span class="v">${w.n ? n1(medW[i]) : '–'}</span></div>`).join('')}</div>
     <div class="legend">${PAST.map(p => `<span><i class="dot" style="background:${p.col}"></i>${esc(p.nome)}</span>`).join('')}</div>
     <p class="hint">Numero medio di brioche nei ${WD[0].toLowerCase()}, ${WD[1].toLowerCase()}… segnati del periodo.</p></div>`;
 
-  // Andamento: giorni del mese, mesi dell'anno, anni.
-  let punti;
-  if(lvl === 'm') punti = Array.from({ length: daysIn(cur) }, (_, i) => { const d = `${cur}-${pad(i + 1)}`; return { l: String(i + 1), r: G[d] && segnato(G[d]) ? G[d] : null, n: 1 }; });
-  else if(lvl === 'y') punti = Array.from({ length: 12 }, (_, i) => { const m = `${cy}-${pad(i + 1)}`, x = stats(m); return { l: cap(fMs.format(parse(m + '-01')).replace('.', '')).slice(0, 3), r: x.giorni ? x.v : null }; });
-  else punti = anniDati().map(y => { const x = stats(String(y)); return { l: String(y), r: x.giorni ? x.v : null }; });
-  h += `<div class="sec">Andamento ${lvl === 'm' ? 'giorno per giorno' : lvl === 'y' ? 'mese per mese' : 'anno per anno'}</div><div class="card">${grafico(punti)}
-    <div class="legend">${PAST.map(p => `<span><i class="dot" style="background:${p.col}"></i>${esc(p.nome)}</span>`).join('')}</div></div>`;
+  // Andamento dell'anno mese per mese (sempre), più giorno per giorno nel mese o anno per anno.
+  const leg = `<div class="legend">${PAST.map(p => `<span><i class="dot" style="background:${p.col}"></i>${esc(p.nome)}</span>`).join('')}</div>`;
+  const YA = lvl === 'm' ? cur.slice(0, 4) : lvl === 'y' ? String(cy) : TODAY().slice(0, 4);
+  const pm = Array.from({ length: 12 }, (_, i) => { const m = `${YA}-${pad(i + 1)}`, x = stats(m); return { l: cap(fMs.format(parse(m + '-01')).replace('.', '')).slice(0, 3), p: x.giorni ? x.p : null, sel: lvl === 'm' && m === cur }; });
+  h += `<div class="sec">Andamento del ${YA} mese per mese</div><div class="card">${grafico(pm, true)}${leg}
+    <p class="hint">Brioche arrivate ogni mese, divise per pasticcere; sopra ogni colonna il totale del mese.</p></div>`;
+  if(lvl === 'm'){
+    const pd = Array.from({ length: daysIn(cur) }, (_, i) => { const d = `${cur}-${pad(i + 1)}`; return { l: String(i + 1), p: segnato(G[d]) ? pastObj(G[d]) : null }; });
+    h += `<div class="sec">Giorno per giorno</div><div class="card">${grafico(pd)}${leg}</div>`;
+  } else if(lvl === 'yy'){
+    const py = anniDati().map(y => { const x = stats(String(y)); return { l: String(y), p: x.giorni ? x.p : null }; });
+    h += `<div class="sec">Anno per anno</div><div class="card">${grafico(py, true)}${leg}</div>`;
+  }
   return h;
 }
-/* Barre impilate per pasticcere (SVG). */
-function grafico(pt){
-  const W = 640, H = 240, L = 46, B = 22, T = 8, n = pt.length, bw = (W - L) / n;
-  const tot = p => p.r ? VOCI.reduce((a, v) => a + (Number(p.r[v.id]) || 0), 0) : 0;
+/* Barre impilate per pasticcere (SVG). Punti: { l: etichetta, p: { pasticcere: pezzi } | null, sel }. */
+function grafico(pt, valori){
+  const W = 640, H = 250, L = 64, B = 22, T = valori ? 26 : 8, n = pt.length, bw = (W - L) / n;
+  const tot = q => q.p ? PAST.reduce((a, p) => a + (q.p[p.id] || 0), 0) : 0;
   const mx = Math.max(...pt.map(tot), 1);
-  const step = Math.pow(10, Math.floor(Math.log10(mx))); const top = Math.ceil(mx / step) * step;
+  const step = Math.pow(10, Math.floor(Math.log10(mx))) / 2; const top = Math.ceil(mx / step) * step;
   const y = v => T + (H - B - T) * (1 - v / top);
   let g = '';
   for(let k = 0; k <= 4; k++){ const v = top * k / 4; g += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${n0(v)}</text>`; }
-  pt.forEach((p, i) => {
+  pt.forEach((q, i) => {
     const x = L + i * bw + bw * .15, w = bw * .7;
+    if(q.sel) g += `<rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - B - T}" fill="var(--soft)"/>`;
     let acc = 0;
-    if(p.r) for(const q of PAST){ const v = q.voci.reduce((a, id) => a + (Number(p.r[id]) || 0), 0); if(!v) continue;
-      g += `<rect x="${x}" y="${y(acc + v)}" width="${w}" height="${y(acc) - y(acc + v)}" fill="${q.col}"><title>${esc(p.l)} · ${esc(q.nome)}: ${n0(v)}</title></rect>`; acc += v; }
-    if(n <= 12 || (i + 1) % 5 === 0 || i === 0) g += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${esc(p.l)}</text>`;
+    if(q.p) for(const p of PAST){ const v = q.p[p.id] || 0; if(!v) continue;
+      g += `<rect x="${x}" y="${y(acc + v)}" width="${w}" height="${y(acc) - y(acc + v)}" fill="${p.col}"><title>${esc(q.l)} · ${esc(p.nome)}: ${n0(v)}</title></rect>`; acc += v; }
+    if(valori && acc) g += `<text class="val" x="${x + w / 2}" y="${y(acc) - 6}" text-anchor="middle">${acc >= 10000 ? n1(acc / 1000) + 'k' : n0(acc)}</text>`;
+    if(n <= 12 || (i + 1) % 5 === 0 || i === 0) g += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${esc(q.l)}</text>`;
   });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Andamento delle brioche">${g}</svg>`;
 }
@@ -586,14 +612,15 @@ let aperto = null;
 function campiGiorno(){
   let h = '', grp = null;
   for(const v of VOCI){
-    const g = v.p === 'cole' ? 'Di Colè' : '';
+    const g = v.p === 'cole' ? 'Edicolè' : '';
     if(g && grp !== g) h += `<div class="grp-l">${g}</div>`;
-    else if(!g && grp === 'Di Colè') h += '<div class="grp-l">&nbsp;</div>';
+    else if(!g && grp === 'Edicolè') h += '<div class="grp-l">&nbsp;</div>';
     grp = g || null;
     h += `<div class="qrow"><label for="q_${v.id}"><span class="dot" style="background:${v.col}"></span>${esc(v.nome)}</label>
       <div class="step"><button type="button" data-k="${v.id}" data-s="-1" aria-label="Meno">−</button>
       <input id="q_${v.id}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
       <button type="button" data-k="${v.id}" data-s="1" aria-label="Più">+</button></div></div>`;
+    if(v.id === 'ct') h += '<div class="fb" id="fuoriBolla" hidden></div>';
   }
   $('dFields').innerHTML = h;
   $('dFields').querySelectorAll('button[data-k]').forEach(b => b.onclick = () => {
@@ -601,7 +628,15 @@ function campiGiorno(){
   });
   $('dFields').querySelectorAll('input').forEach(i => i.oninput = () => { i.value = i.value.replace(/\D/g, '').slice(0, 5); sommaGiorno(); });
 }
-function sommaGiorno(){ $('dTot').textContent = n0(VOCI.reduce((s, v) => s + (parseInt($('q_' + v.id).value, 10) || 0), 0)); }
+// Totale del giorno come nelle tabelle (Edicolè = Totali, o la bolla se Totali è vuoto); sotto Edicolè, quante fuori bolla.
+function sommaGiorno(){
+  const r = datiForm();
+  $('dTot').textContent = n0(totR(r));
+  const f = $('fuoriBolla');
+  if(f){ const fb = pieno(r, 'ct') ? val(r, 'ct') - val(r, 'cb') : null;
+    f.hidden = fb == null; f.className = 'fb' + (fb < 0 ? ' err' : '');
+    f.textContent = fb < 0 ? 'Attenzione: la bolla è più dei totali' : `Fuori bolla: ${n0(fb)}`; }
+}
 function riempi(d){
   aperto = d;
   const r = G[d] || {}, hol = festa(d);
@@ -679,7 +714,7 @@ function startDemo(){
     for(; d <= fine; d.setDate(d.getDate() + 1)){
       const wd = d.getDay(), k = wd === 0 ? 1.5 : wd === 6 ? 1.3 : 1;
       if(wd === 1 && rnd() < .5) continue;
-      const r = { dt: Math.round((30 + rnd() * 15) * k), cb: Math.round((20 + rnd() * 10) * k), cf: Math.round((5 + rnd() * 8) * k) };
+      const r = { dt: Math.round((30 + rnd() * 15) * k), cb: Math.round((20 + rnd() * 10) * k) }; r.ct = r.cb + Math.round((5 + rnd() * 8) * k);
       if(rnd() < .8) r.du = Math.round((8 + rnd() * 6) * k);
       if(rnd() < .6) r.ri = Math.round((4 + rnd() * 6) * k);
       if(wd === 0 || wd === 6) r.mi = Math.round(20 + rnd() * 30);
