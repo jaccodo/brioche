@@ -334,12 +334,15 @@ const pastR = (r, p) => p.id === 'cole' ? (pieno(r, 'ct') ? val(r, 'ct') : val(r
 const totR = r => PAST.reduce((s, p) => s + pastR(r, p), 0);
 const pastObj = r => Object.fromEntries(PAST.map(p => [p.id, pastR(r, p)]));
 const segnato = r => r && (VOCI.some(v => r[v.id] != null && r[v.id] !== '') );
+// Media di un pasticcere: sui giorni in cui ha consegnato (più di 0).
+const mediaP = (s, id) => s.gp[id] ? s.p[id] / s.gp[id] : 0;
 const giorniDi = pref => Object.keys(G).filter(d => d.startsWith(pref)).sort();
 
 /* Somme di un periodo (prefisso 'AAAA' o 'AAAA-MM', '' = tutto). */
 function stats(pref){
-  const o = { v: {}, giorni: 0, tot: 0, note: 0, max: null, perWd: Array.from({ length: 7 }, () => ({ n: 0, p: {} })), p: {} };
-  PAST.forEach(p => o.p[p.id] = 0);
+  const o = { v: {}, giorni: 0, tot: 0, note: 0, max: null, perWd: Array.from({ length: 7 }, () => ({ n: 0, p: {} })), p: {}, gv: {}, gp: {} };
+  PAST.forEach(p => { o.p[p.id] = 0; o.gp[p.id] = 0; });
+  VOCI.forEach(v => o.gv[v.id] = 0);
   VOCI.forEach(v => o.v[v.id] = 0);
   for(const d of giorniDi(pref)){
     const r = G[d];
@@ -349,8 +352,8 @@ function stats(pref){
     const t = totR(r); o.tot += t;
     if(!o.max || t > o.max.t) o.max = { d, t };
     const w = o.perWd[(parse(d).getDay() + 6) % 7]; w.n++;
-    VOCI.forEach(v => { o.v[v.id] += val(r, v.id); });
-    PAST.forEach(p => { const x = pastR(r, p); o.p[p.id] += x; w.p[p.id] = (w.p[p.id] || 0) + x; });
+    VOCI.forEach(v => { o.v[v.id] += val(r, v.id); if(val(r, v.id) > 0) o.gv[v.id]++; });
+    PAST.forEach(p => { const x = pastR(r, p); o.p[p.id] += x; w.p[p.id] = (w.p[p.id] || 0) + x; if(x > 0) o.gp[p.id]++; });
   }
   return o;
 }
@@ -439,7 +442,7 @@ function testa(prima){
 }
 const cella = n => n ? `<td>${n0(n)}</td>` : '<td class="vuoto">–</td>';
 function piede(s, etMedia){
-  const med = s.giorni ? VOCI.map(v => `<td>${n1((v.id === 'ct' ? s.p.cole : s.v[v.id]) / s.giorni)}</td>`).join('') : VOCI.map(() => '<td>–</td>').join('');
+  const med = VOCI.map(v => { const t = v.id === 'ct' ? s.p.cole : s.v[v.id], n = v.id === 'ct' ? s.gp.cole : s.gv[v.id]; return `<td>${n ? n1(t / n) : '–'}</td>`; }).join('');
   return `<tfoot><tr><td>Totale</td>${VOCI.map(v => `<td>${n0(v.id === 'ct' ? s.p.cole : s.v[v.id])}</td>`).join('')}<td>${n0(s.tot)}</td></tr>
     <tr class="sub"><td>${etMedia}</td>${med}<td>${s.giorni ? n1(s.tot / s.giorni) : '–'}</td></tr></tfoot>`;
 }
@@ -457,7 +460,7 @@ function vGiorni(){
       if(r?.note) rows += `<tr class="nota-r" data-day="${d}"><td colspan="${VOCI.length + 2}"><span class="nt">✎</span>${esc(r.note)}</td></tr>`;
     }
     return `<div class="sheetwrap"><table class="xl">${testa('Giorno')}<tbody>${rows}</tbody>${piede(stats(cur), 'Media al giorno')}</table></div>
-      <p class="hint">Tocca un giorno per segnare le brioche. Media = sui giorni segnati. Tocca il mese in alto (o pizzica) per vedere l'anno.</p>`;
+      <p class="hint">Tocca un giorno per segnare le brioche. Media di ogni colonna = sui giorni in cui ha consegnato; media del totale = sui giorni segnati. Tocca il mese in alto (o pizzica) per vedere l'anno.</p>`;
   }
   if(lvl === 'y'){
     let rows = '';
@@ -479,7 +482,7 @@ function vGiorni(){
 function riquadri(s){
   const card = p => {
     const t = s.p[p.id];
-    let sub = `<b>${s.giorni ? n1(t / s.giorni) : '–'}</b> al giorno · ${pct(t, s.tot)} del totale`;
+    let sub = `<b>${s.gp[p.id] ? n1(mediaP(s, p.id)) : '–'}</b> al giorno (su ${s.gp[p.id]} consegne) · ${pct(t, s.tot)} del totale`;
     if(p.id === 'cole') sub += `<br>In bolla <b>${n0(s.v.cb)}</b> · fuori bolla <b>${n0(Math.max(0, t - s.v.cb))}</b>`
       + `<div class="split"><i style="width:${t ? Math.min(100, s.v.cb / t * 100) : 0}%;background:var(--v3)"></i><i style="width:${t ? Math.max(0, 100 - s.v.cb / t * 100) : 0}%;background:var(--v2)"></i></div>`;
     return `<div class="card"><h3><span class="dot" style="background:${p.col}"></span>${esc(p.nome)}</h3><div class="big num">${n0(t)}</div><div class="sub">${sub}</div></div>`;
@@ -553,12 +556,12 @@ function vStat(pref){
   const righe = PAST.map(p => {
     const vals = gg.map(d => pastR(G[d], p)).filter(n => n > 0);
     const t = s.p[p.id];
-    return `<tr><td class="day"><span class="dot" style="background:${p.col};margin-right:6px"></span><b>${esc(p.nome)}</b></td><td>${n0(t)}</td><td>${n1(t / s.giorni)}</td>
-      <td class="mob-no">${vals.length ? n0(Math.min(...vals)) : '–'}</td><td class="mob-no">${vals.length ? n0(Math.max(...vals)) : '–'}</td><td class="mob-no">${vals.length}</td>${sp ? `<td>${confronto(t / s.giorni, sp.giorni ? sp.p[p.id] / sp.giorni : 0)}</td>` : ''}</tr>`;
+    return `<tr><td class="day"><span class="dot" style="background:${p.col};margin-right:6px"></span><b>${esc(p.nome)}</b></td><td>${n0(t)}</td><td>${s.gp[p.id] ? n1(mediaP(s, p.id)) : '–'}</td>
+      <td class="mob-no">${vals.length ? n0(Math.min(...vals)) : '–'}</td><td class="mob-no">${vals.length ? n0(Math.max(...vals)) : '–'}</td><td class="mob-no">${vals.length}</td>${sp ? `<td>${confronto(mediaP(s, p.id), mediaP(sp, p.id))}</td>` : ''}</tr>`;
   }).join('');
   h += `<div class="sec">Per pasticcere</div><div class="sheetwrap"><table class="xl"><colgroup><col class="c-past"><col><col><col class="mob-no"><col class="mob-no"><col class="mob-no">${sp ? '<col>' : ''}</colgroup>
     <thead><tr><th>Pasticcere</th><th>Totale</th><th>${lbl('Media al giorno', 'Media')}</th><th class="mob-no">Minimo</th><th class="mob-no">Massimo</th><th class="mob-no">Giorni con consegna</th>${sp ? `<th>${lbl('Media vs ' + nomePrima, 'vs ' + (nomePrima.length <= 4 ? nomePrima : nomePrima.slice(0, 3) + '.'))}</th>` : ''}</tr></thead><tbody>${righe}</tbody></table></div>
-    <p class="hint">Media sui giorni segnati; minimo e massimo sui giorni in cui quel pasticcere ha consegnato<span class="sm-only"> (sul telefono girato o sul PC)</span>.</p>`;
+    <p class="hint">Media, minimo e massimo sui giorni in cui quel pasticcere ha consegnato<span class="sm-only"> (sul telefono girato o sul PC)</span>.</p>`;
 
   // Quota per pasticcere
   h += `<div class="sec">Quota sul totale</div><div class="card"><div class="bars">${PAST.map(p => `<div class="bar-r"><span>${esc(p.nome)}</span><span class="tr"><i style="width:${s.tot ? s.p[p.id] / s.tot * 100 : 0}%;background:${p.col}"></i></span><span class="v">${pct(s.p[p.id], s.tot)}</span></div>`).join('')}</div></div>`;
