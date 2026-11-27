@@ -548,8 +548,6 @@ function vStat(pref){
     <div class="card"><h3>Media annuale</h3><div class="big num">${mA.n ? n0(mA.t / mA.n * 12) : '–'}</div><div class="sub">brioche all'anno · media mensile × 12, su <b>${mA.n}</b> ${mA.n === 1 ? 'mese' : 'mesi'} con dati</div></div>
     <div class="card"><h3>Giorno con più brioche</h3><div class="big num">${n0(s.max.t)}</div><div class="sub">${cap(fLong.format(parse(s.max.d)))}</div></div>
     ${sp ? `<div class="card"><h3>Rispetto a ${esc(nomePrima)}</h3><div class="big num">${confronto(s.tot / s.giorni, sp.giorni ? sp.tot / sp.giorni : 0)}</div><div class="sub">media al giorno (prima <b>${sp.giorni ? n1(sp.tot / sp.giorni) : '–'}</b>) · totale ${confronto(s.tot, sp.tot)}</div></div>` : ''}
-    <div class="card"><h3>Edicolè: quante in bolla</h3><div class="big num">${pct(Math.min(s.v.cb, s.p.cole), s.p.cole)}</div><div class="sub">in bolla <b>${n0(s.v.cb)}</b> su <b>${n0(s.p.cole)}</b> totali · fuori bolla <b>${n0(Math.max(0, s.p.cole - s.v.cb))}</b></div>
-      <div class="split"><i style="width:${s.p.cole ? Math.min(100, s.v.cb / s.p.cole * 100) : 0}%;background:var(--v3)"></i><i style="width:${s.p.cole ? Math.max(0, 100 - s.v.cb / s.p.cole * 100) : 0}%;background:var(--v2)"></i></div></div>
   </div>`;
 
   // Per pasticcere: totale, media, min/max giornaliero, variazione.
