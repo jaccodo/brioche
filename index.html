@@ -531,7 +531,8 @@ function vStat(pref){
   if(!s.giorni) return `<div class="empty">Nessun giorno segnato in questo periodo.</div>`;
   // Periodo di confronto: mese prima / anno prima.
   const prefPrima = lvl === 'm' ? shiftMonth(cur, -1) : lvl === 'y' ? String(cy - 1) : null;
-  const sp = prefPrima ? stats(prefPrima) : null;
+  let sp = prefPrima ? stats(prefPrima) : null;
+  if(sp && !sp.giorni) sp = null;   // niente confronto se il periodo prima è vuoto
   const nomePrima = lvl === 'm' ? fML.format(parse(prefPrima + '-01')) : lvl === 'y' ? String(cy - 1) : '';
   // Media mensile: sui mesi con dati dell'anno scelto (o di tutti gli anni).
   const yM = lvl === 'm' ? cur.slice(0, 4) : lvl === 'y' ? String(cy) : '';
@@ -544,7 +545,7 @@ function vStat(pref){
   let h = `<div class="cards">
     <div class="card tot"><h3>Media giornaliera</h3><div class="big num">${n1(s.tot / s.giorni)}</div><div class="sub">brioche al giorno · su <b>${s.giorni}</b> giorni segnati · totale <b>${n0(s.tot)}</b></div></div>
     <div class="card"><h3>Media mensile</h3><div class="big num">${mM.n ? n0(mM.t / mM.n) : '–'}</div><div class="sub">brioche al mese · ${esc(mM.dove)}, su <b>${mM.n}</b> ${mM.n === 1 ? 'mese' : 'mesi'} con dati</div></div>
-    <div class="card"><h3>Media annuale</h3><div class="big num">${mA.n ? n0(mA.t / mA.n * 12) : '–'}</div><div class="sub">brioche all'anno · media mensile di tutti i <b>${mA.n}</b> mesi con dati × 12</div></div>
+    <div class="card"><h3>Media annuale</h3><div class="big num">${mA.n ? n0(mA.t / mA.n * 12) : '–'}</div><div class="sub">brioche all'anno · media mensile × 12, su <b>${mA.n}</b> ${mA.n === 1 ? 'mese' : 'mesi'} con dati</div></div>
     <div class="card"><h3>Giorno con più brioche</h3><div class="big num">${n0(s.max.t)}</div><div class="sub">${cap(fLong.format(parse(s.max.d)))}</div></div>
     ${sp ? `<div class="card"><h3>Rispetto a ${esc(nomePrima)}</h3><div class="big num">${confronto(s.tot / s.giorni, sp.giorni ? sp.tot / sp.giorni : 0)}</div><div class="sub">media al giorno (prima <b>${sp.giorni ? n1(sp.tot / sp.giorni) : '–'}</b>) · totale ${confronto(s.tot, sp.tot)}</div></div>` : ''}
     <div class="card"><h3>Edicolè: quante in bolla</h3><div class="big num">${pct(Math.min(s.v.cb, s.p.cole), s.p.cole)}</div><div class="sub">in bolla <b>${n0(s.v.cb)}</b> su <b>${n0(s.p.cole)}</b> totali · fuori bolla <b>${n0(Math.max(0, s.p.cole - s.v.cb))}</b></div>
