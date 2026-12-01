@@ -17,7 +17,7 @@
 /* Brioche: ogni giorno quante brioche arrivano da ogni pasticcere (Dolci Tentazioni, Edicolè in bolla e totali,
    Congelato, Ricotte, Mignon) + note. Schede Giorni (tabella, zoom mese → anno → anni), Riepilogo e Statistiche. */
 :root{
-  --bg:#f7f4ef; --surface:#ffffff; --fg:#22190f; --muted:#6b6053; --line:#e8e1d6; --soft:#f1ece4;
+  --bg:#f7f4ef; --surface:#ffffff; --fg:#22190f; --muted:#6b6053; --line:#e8e1d6; --soft:#f1ece4; --zebra:#faf7f2;
   --band:#2a1d12; --band-fg:#fbf5ec; --band-muted:#c2b19c;
   --accent:#2a1d12; --on-accent:#ffffff;
   --v1:#b5651d; --v2:#2f63b6; --v3:#7fa3dd; --v4:#a8437f; --v5:#2f7d5b; --v6:#8a6a00;
@@ -26,7 +26,7 @@
   --f-body:"Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 @media (prefers-color-scheme: dark){:root{
-  --bg:#110e0a; --surface:#1b1712; --fg:#f1ebe2; --muted:#a89c8c; --line:#2f2920; --soft:#241f18;
+  --bg:#110e0a; --surface:#1b1712; --fg:#f1ebe2; --muted:#a89c8c; --line:#2f2920; --soft:#241f18; --zebra:#211c16;
   --band:#1a140e; --band-fg:#fbf5ec; --band-muted:#a8977f;
   --accent:#f1ebe2; --on-accent:#16120d;
   --v1:#e8964f; --v2:#79a4e6; --v3:#b5ccf2; --v4:#e07fb8; --v5:#5fbf8f; --v6:#e0bd4f;
@@ -96,9 +96,17 @@ table.xl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .xl td.day b{font-weight:700}
 .xl td.day small{color:var(--muted);font-size:.7rem;text-transform:uppercase;margin-left:4px}
 .xl td.day .nt{color:var(--note);font-size:.75rem;margin-left:3px}
-.xl tbody tr:has(+ tr.nota-r) td{border-bottom:0}
-.xl tr.nota-r td{text-align:left;white-space:normal;overflow:visible;font-size:.8rem;color:var(--muted);padding:0 10px 9px 28px}
-.xl tr.nota-r .nt{color:var(--note);margin-right:3px}
+/* Righe alternate (bassa priorità: oggi e passaggio del dito restano visibili) */
+.xl tbody tr:where(:nth-child(even)) td{background:var(--zebra)}
+/* Nota del giorno: "N" nell'angolo della cella Totale; al tocco si apre il riquadro col testo. */
+.xl td:has(> .nb){position:relative;overflow:visible}
+.nb{position:absolute;top:2px;right:2px;display:grid;place-items:center;width:17px;height:17px;border-radius:5px;border:0;background:var(--note);color:#1b1408;font:inherit;font-size:.62rem;font-weight:800;line-height:1;cursor:pointer;padding:0}
+.nb::after{content:"";position:absolute;inset:-8px}
+.nota-pop{position:fixed;z-index:30;max-width:min(300px,calc(100vw - 24px));background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.45);font-size:.9rem;line-height:1.45}
+.nota-pop h4{margin:0 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.nota-pop p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.nota-pop .act{display:flex;justify-content:flex-end;gap:12px;margin-top:10px}
+.nota-pop .act button{background:none;border:0;font:inherit;font-weight:700;color:var(--fg);cursor:pointer;padding:4px 2px}
 .xl td.tot{font-weight:700}
 .xl td.vuoto{color:var(--muted);opacity:.45}
 .xl tfoot td{background:var(--soft);font-weight:700;border-bottom:0}
@@ -119,7 +127,6 @@ table.xl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
   .xl col.c-past{width:34%}
   .xl .lg{display:none}
   .xl td.day small{display:block;margin:0;font-size:.6rem}
-  .xl tr.nota-r td{padding-left:10px}
 }
 
 /* riquadri */
@@ -417,6 +424,24 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   render();
 });
 
+let notaPop = null;
+function chiudiNota(){ notaPop?.remove(); notaPop = null; }
+function apriNota(btn){
+  chiudiNota();
+  const d = btn.dataset.nota, testo = (G[d]?.note || '').trim(); if(!testo) return;
+  notaPop = document.createElement('div');
+  notaPop.className = 'nota-pop'; notaPop.setAttribute('role', 'dialog'); notaPop.setAttribute('aria-label', 'Nota del giorno');
+  notaPop.innerHTML = `<h4>Nota · ${esc(fLong.format(parse(d)))}</h4><p>${esc(testo)}</p><div class="act"><button type="button" data-np="mod">Modifica</button><button type="button" data-np="chiudi">Chiudi</button></div>`;
+  document.body.append(notaPop);
+  const r = btn.getBoundingClientRect(), w = notaPop.offsetWidth, h = notaPop.offsetHeight;
+  const x = Math.min(innerWidth - w - 12, Math.max(12, r.right - w)); let y = r.bottom + 6;
+  if(y + h > innerHeight - 20) y = Math.max(12, r.top - h - 6);
+  notaPop.style.left = x + 'px'; notaPop.style.top = y + 'px';
+  notaPop.addEventListener('click', e => { const a = e.target.closest('[data-np]'); if(!a) return; chiudiNota(); if(a.dataset.np === 'mod') apri(d); });
+}
+document.addEventListener('click', e => { if(notaPop && !notaPop.contains(e.target) && !e.target.closest('.nb')) chiudiNota(); });
+addEventListener('scroll', chiudiNota, { passive: true });
+
 function render(){
   if(!me) return;
   const p = $('plbl');
@@ -426,8 +451,9 @@ function render(){
   $('prev').style.visibility = $('next').style.visibility = lvl === 'yy' ? 'hidden' : '';
   const pref = lvl === 'm' ? cur : lvl === 'y' ? String(cy) : '';
   $('view').innerHTML = tab === 'giorni' ? vGiorni() : tab === 'riepilogo' ? vRiepilogo(pref) : vStat(pref);
+  chiudiNota();
   $('view').querySelectorAll('[data-day]').forEach(tr => {
-    tr.onclick = () => apri(tr.dataset.day);
+    tr.onclick = e => { const n = e.target.closest('.nb'); if(n){ e.stopPropagation(); return apriNota(n); } apri(tr.dataset.day); };
     tr.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); apri(tr.dataset.day); } };
   });
   $('view').querySelectorAll('[data-month]').forEach(tr => tr.onclick = () => { cur = tr.dataset.month; cy = +cur.slice(0, 4); lvl = 'm'; render(); });
@@ -460,13 +486,12 @@ function vGiorni(){
     for(let i = 1; i <= n; i++){
       const d = `${cur}-${pad(i)}`, r = G[d], dt = parse(d), we = dt.getDay() === 0, hol = festa(d);
       rows += `<tr tabindex="0" data-day="${d}" class="${we ? 'we' : ''} ${d === oggi ? 'today' : ''}">
-        <td class="day ${hol ? 'hol' : ''}" title="${esc(hol)}"><b>${i}</b><small>${fWd.format(dt).replace('.', '')}</small>${r?.note ? '<span class="nt">✎</span>' : ''}</td>
+        <td class="day ${hol ? 'hol' : ''}" title="${esc(hol)}"><b>${i}</b><small>${fWd.format(dt).replace('.', '')}</small></td>
         ${VOCI.map(v => cella(val(r, v.id))).join('')}
-        ${segnato(r) ? `<td class="tot">${n0(totR(r))}</td>` : '<td class="vuoto">–</td>'}</tr>`;
-      if(r?.note) rows += `<tr class="nota-r" data-day="${d}"><td colspan="${VOCI.length + 2}"><span class="nt">✎</span>${esc(r.note)}</td></tr>`;
+        ${(() => { const nb = r?.note ? `<button type="button" class="nb" data-nota="${d}" aria-label="Leggi la nota del giorno">N</button>` : ''; return segnato(r) ? `<td class="tot">${nb}${n0(totR(r))}</td>` : `<td class="vuoto">${nb}–</td>`; })()}</tr>`;
     }
     return `<div class="sheetwrap"><table class="xl">${testa('Giorno')}<tbody>${rows}</tbody>${piede(stats(cur), 'Media al giorno')}</table></div>
-      <p class="hint">Tocca un giorno per segnare le brioche. Media di ogni colonna = sui giorni in cui ha consegnato; media del totale = sui giorni segnati. Tocca il mese in alto (o pizzica) per vedere l'anno.</p>`;
+      <p class="hint">Tocca un giorno per segnare le brioche; <b>N</b> = c'è una nota, toccala per leggerla. Media di ogni colonna = sui giorni in cui ha consegnato; media del totale = sui giorni segnati. Tocca il mese in alto (o pizzica) per vedere l'anno.</p>`;
   }
   if(lvl === 'y'){
     let rows = '';
