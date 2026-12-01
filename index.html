@@ -66,6 +66,10 @@ main .wrap{padding-block:14px 60px}
 .txt-btn{padding:0 12px;font-size:.88rem}
 .hint{font-size:.75rem;color:var(--muted);margin:8px 2px 0}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+/* Pallino come nel Gestionale Bar (stesso colore delle Spese / attività 2) */
+.p2{white-space:nowrap}
+.p2::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c0562f;margin-right:5px;vertical-align:1px}
+@media (prefers-color-scheme: dark){.p2::before{background:#ec8a62}}
 
 /* tabella tipo Excel */
 .sheetwrap{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
@@ -290,7 +294,7 @@ const lsSet = (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} };
    Congelato usa il campo 'du' (prima si chiamava Dulca).
    Per aggiungere un pasticcere o una voce basta aggiungerli qui (l'id è il nome del campo nel database). */
 const VOCI = [
-  { id:'dt', nome:'Dolci Tentazioni', corto:'D. Tent.', mini:'D.T.', col:'var(--v1)', p:'dt' },
+  { id:'dt', nome:'Dolci Tentazioni', corto:'D. Tent.', mini:'D.T.', col:'var(--v1)', p:'dt', p2:true },
   { id:'cb', nome:'Bolla',  corto:'Edicolè bolla', mini:'Bolla',  col:'var(--v3)', p:'cole' },
   { id:'ct', nome:'Totali', corto:'Edicolè totali', mini:'Totali', col:'var(--v2)', p:'cole' },
   { id:'du', nome:'Congelato', corto:'Congelato', mini:'Cong.', col:'var(--v4)', p:'du' },
@@ -298,7 +302,7 @@ const VOCI = [
   { id:'mi', nome:'Mignon',  corto:'Mignon', mini:'Mign.',  col:'var(--v6)', p:'mi' },
 ];
 const PAST = [
-  { id:'dt', nome:'Dolci Tentazioni', mini:'D.T.', col:'var(--v1)', voci:['dt'] },
+  { id:'dt', nome:'Dolci Tentazioni', mini:'D.T.', col:'var(--v1)', voci:['dt'], p2:true },
   { id:'cole', nome:'Edicolè', mini:'Edic.', col:'var(--v2)', voci:['cb','ct'] },
   { id:'du', nome:'Congelato', mini:'Cong.', col:'var(--v4)', voci:['du'] },
   { id:'ri', nome:'Ricotte', mini:'Ric.', col:'var(--v5)', voci:['ri'] },
@@ -431,12 +435,14 @@ function render(){
 }
 
 const lbl = (l, s) => `<span class="lg">${esc(l)}</span><span class="sm">${esc(s)}</span>`;
+// Etichetta col pallino per le voci segnate p2 (Dolci Tentazioni).
+const P2 = (x, html) => x.p2 ? `<span class="p2">${html}</span>` : html;
 /* Intestazione della tabella: Edicolè raggruppa bolla e totali. */
 function testa(prima){
   const cols = `<colgroup><col class="c-day">${VOCI.map(() => '<col>').join('')}<col></colgroup>`;
   const r1 = `<tr><th rowspan="2">${prima}</th>${VOCI.map(v => v.p === 'cole'
     ? (v.id === 'cb' ? `<th colspan="2" class="grp"><span class="dot" style="background:var(--v2)"></span>Edicolè</th>` : '')
-    : `<th rowspan="2"><span class="dot" style="background:${v.col}"></span>${lbl(v.corto, v.mini)}</th>`).join('')}<th rowspan="2">${lbl('Totale', 'Tot.')}</th></tr>`;
+    : `<th rowspan="2"><span class="dot" style="background:${v.col}"></span>${P2(v, lbl(v.corto, v.mini))}</th>`).join('')}<th rowspan="2">${lbl('Totale', 'Tot.')}</th></tr>`;
   const r2 = `<tr>${VOCI.filter(v => v.p === 'cole').map(v => `<th>${v.id === 'cb' ? 'Bolla' : 'Totali'}</th>`).join('')}</tr>`;
   return `${cols}<thead>${r1}${r2}</thead>`;
 }
@@ -485,7 +491,7 @@ function riquadri(s){
     let sub = `<b>${s.gp[p.id] ? n1(mediaP(s, p.id)) : '–'}</b> al giorno (su ${s.gp[p.id]} consegne) · ${pct(t, s.tot)} del totale`;
     if(p.id === 'cole') sub += `<br>In bolla <b>${n0(s.v.cb)}</b> · fuori bolla <b>${n0(Math.max(0, t - s.v.cb))}</b>`
       + `<div class="split"><i style="width:${t ? Math.min(100, s.v.cb / t * 100) : 0}%;background:var(--v3)"></i><i style="width:${t ? Math.max(0, 100 - s.v.cb / t * 100) : 0}%;background:var(--v2)"></i></div>`;
-    return `<div class="card"><h3><span class="dot" style="background:${p.col}"></span>${esc(p.nome)}</h3><div class="big num">${n0(t)}</div><div class="sub">${sub}</div></div>`;
+    return `<div class="card"><h3><span class="dot" style="background:${p.col}"></span>${P2(p, esc(p.nome))}</h3><div class="big num">${n0(t)}</div><div class="sub">${sub}</div></div>`;
   };
   return `<div class="cards"><div class="card tot"><h3>Totale brioche</h3><div class="big num">${n0(s.tot)}</div>
     <div class="sub"><b>${s.giorni}</b> giorni segnati · <b>${s.giorni ? n1(s.tot / s.giorni) : '–'}</b> al giorno</div>
@@ -494,7 +500,7 @@ function riquadri(s){
 }
 /* Tabella dei totali per pasticcere: righe = mesi (o anni). */
 function tabPast(righe){
-  const head = `<colgroup><col class="c-day">${PAST.map(() => '<col>').join('')}<col></colgroup><thead><tr><th>${righe.t}</th>${PAST.map(p => `<th><span class="dot" style="background:${p.col}"></span>${lbl(p.nome, p.mini)}</th>`).join('')}<th>${lbl('Totale', 'Tot.')}</th></tr></thead>`;
+  const head = `<colgroup><col class="c-day">${PAST.map(() => '<col>').join('')}<col></colgroup><thead><tr><th>${righe.t}</th>${PAST.map(p => `<th><span class="dot" style="background:${p.col}"></span>${P2(p, lbl(p.nome, p.mini))}</th>`).join('')}<th>${lbl('Totale', 'Tot.')}</th></tr></thead>`;
   const body = righe.r.map(([lab, attr, s]) => `<tr tabindex="0" ${attr}><td class="day"><b>${lab}</b></td>${PAST.map(p => cella(s.p[p.id])).join('')}${s.giorni ? `<td class="tot">${n0(s.tot)}</td>` : '<td class="vuoto">–</td>'}</tr>`).join('');
   const T = righe.T;
   return `<div class="sheetwrap"><table class="xl yr">${head}<tbody>${body}</tbody><tfoot><tr><td>Totale</td>${PAST.map(p => `<td>${n0(T.p[p.id])}</td>`).join('')}<td>${n0(T.tot)}</td></tr>
@@ -555,7 +561,7 @@ function vStat(pref){
   const righe = PAST.map(p => {
     const vals = gg.map(d => pastR(G[d], p)).filter(n => n > 0);
     const t = s.p[p.id];
-    return `<tr><td class="day"><span class="dot" style="background:${p.col};margin-right:6px"></span><b>${esc(p.nome)}</b></td><td>${n0(t)}</td><td>${s.gp[p.id] ? n1(mediaP(s, p.id)) : '–'}</td>
+    return `<tr><td class="day"><span class="dot" style="background:${p.col};margin-right:6px"></span><b>${P2(p, esc(p.nome))}</b></td><td>${n0(t)}</td><td>${s.gp[p.id] ? n1(mediaP(s, p.id)) : '–'}</td>
       <td class="mob-no">${vals.length ? n0(Math.min(...vals)) : '–'}</td><td class="mob-no">${vals.length ? n0(Math.max(...vals)) : '–'}</td><td class="mob-no">${vals.length}</td>${sp ? `<td>${confronto(mediaP(s, p.id), mediaP(sp, p.id))}</td>` : ''}</tr>`;
   }).join('');
   h += `<div class="sec">Per pasticcere</div><div class="sheetwrap"><table class="xl"><colgroup><col class="c-past"><col><col><col class="mob-no"><col class="mob-no"><col class="mob-no">${sp ? '<col>' : ''}</colgroup>
@@ -563,18 +569,18 @@ function vStat(pref){
     <p class="hint">Media, minimo e massimo sui giorni in cui quel pasticcere ha consegnato<span class="sm-only"> (sul telefono girato o sul PC)</span>.</p>`;
 
   // Quota per pasticcere
-  h += `<div class="sec">Quota sul totale</div><div class="card"><div class="bars">${PAST.map(p => `<div class="bar-r"><span>${esc(p.nome)}</span><span class="tr"><i style="width:${s.tot ? s.p[p.id] / s.tot * 100 : 0}%;background:${p.col}"></i></span><span class="v">${pct(s.p[p.id], s.tot)}</span></div>`).join('')}</div></div>`;
+  h += `<div class="sec">Quota sul totale</div><div class="card"><div class="bars">${PAST.map(p => `<div class="bar-r"><span>${P2(p, esc(p.nome))}</span><span class="tr"><i style="width:${s.tot ? s.p[p.id] / s.tot * 100 : 0}%;background:${p.col}"></i></span><span class="v">${pct(s.p[p.id], s.tot)}</span></div>`).join('')}</div></div>`;
 
   // Media per giorno della settimana (su tutte le voci)
   const WD = ['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
   const medW = s.perWd.map(w => w.n ? PAST.reduce((a, p) => a + (w.p[p.id] || 0), 0) / w.n : 0);
   const mx = Math.max(...medW, 1);
   h += `<div class="sec">Media per giorno della settimana</div><div class="card"><div class="bars">${s.perWd.map((w, i) => `<div class="bar-r"><span>${WD[i]}</span><span class="tr">${w.n ? PAST.map(p => `<i title="${esc(p.nome)}" style="width:${(w.p[p.id] || 0) / w.n / mx * 100}%;background:${p.col}"></i>`).join('') : ''}</span><span class="v">${w.n ? n1(medW[i]) : '–'}</span></div>`).join('')}</div>
-    <div class="legend">${PAST.map(p => `<span><i class="dot" style="background:${p.col}"></i>${esc(p.nome)}</span>`).join('')}</div>
+    <div class="legend">${PAST.map(p => `<span><i class="dot" style="background:${p.col}"></i>${P2(p, esc(p.nome))}</span>`).join('')}</div>
     <p class="hint">Numero medio di brioche nei ${WD[0].toLowerCase()}, ${WD[1].toLowerCase()}… segnati del periodo.</p></div>`;
 
   // Andamento dell'anno mese per mese (sempre), più giorno per giorno nel mese o anno per anno.
-  const leg = `<div class="legend">${PAST.map(p => `<span><i class="dot" style="background:${p.col}"></i>${esc(p.nome)}</span>`).join('')}</div>`;
+  const leg = `<div class="legend">${PAST.map(p => `<span><i class="dot" style="background:${p.col}"></i>${P2(p, esc(p.nome))}</span>`).join('')}</div>`;
   const YA = lvl === 'm' ? cur.slice(0, 4) : lvl === 'y' ? String(cy) : TODAY().slice(0, 4);
   const pm = Array.from({ length: 12 }, (_, i) => { const m = `${YA}-${pad(i + 1)}`, x = stats(m); return { l: cap(fMs.format(parse(m + '-01')).replace('.', '')).slice(0, 3), p: x.giorni ? x.p : null, sel: lvl === 'm' && m === cur }; });
   h += `<div class="sec">Andamento del ${YA} mese per mese</div><div class="card">${grafico(pm, true)}${leg}
@@ -618,7 +624,7 @@ function campiGiorno(){
     if(g && grp !== g) h += `<div class="grp-l">${g}</div>`;
     else if(!g && grp === 'Edicolè') h += '<div class="grp-l">&nbsp;</div>';
     grp = g || null;
-    h += `<div class="qrow"><label for="q_${v.id}"><span class="dot" style="background:${v.col}"></span>${esc(v.nome)}</label>
+    h += `<div class="qrow"><label for="q_${v.id}"><span class="dot" style="background:${v.col}"></span>${P2(v, esc(v.nome))}</label>
       <div class="step"><button type="button" data-k="${v.id}" data-s="-1" aria-label="Meno">−</button>
       <input id="q_${v.id}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
       <button type="button" data-k="${v.id}" data-s="1" aria-label="Più">+</button></div></div>`;
