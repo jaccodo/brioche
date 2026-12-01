@@ -192,7 +192,13 @@ dialog::backdrop{background:rgba(10,8,5,.5)}
 .gate .err{color:#ff9d9d;margin-top:12px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--band);color:var(--band-fg);padding:10px 16px;border-radius:12px;z-index:40;font-weight:600;font-size:.9rem;max-width:90vw}
 .offline{position:fixed;left:0;right:0;bottom:0;background:var(--warn-soft);color:var(--warn);text-align:center;font-size:.8rem;padding:6px;z-index:20}
+/* Aperta dentro il gestionale Cactus Cafe: niente titolo dell'app (c'è quello del gestionale), restano le schede */
+.dentro header .top{display:none}
 </style>
+<script>
+/* Aperta dentro il gestionale Cactus Cafe (?dentro): l'intestazione dell'app non serve, c'è quella del gestionale. */
+if(new URLSearchParams(location.search).has('dentro')) document.documentElement.classList.add('dentro');
+</script>
 </head>
 <body>
 <header>
